@@ -1,0 +1,13 @@
+[package]
+name = "click-play"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+click-play-core = { path = "../core" }
+iced = { version = "0.13.1", default-features = false, features = ["tiny-skia", "tokio", "advanced"] }
+tokio = { version = "1", features = ["rt"] }
+open = "5"

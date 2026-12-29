@@ -1,0 +1,63 @@
+name: Build Click & Play
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, name: windows-x64, binary: click-play.exe, archive: zip }
+          - { os: ubuntu-22.04, name: linux-x64, binary: click-play, archive: tar.gz }
+          - { os: ubuntu-24.04-arm, name: linux-arm64, binary: click-play, archive: tar.gz }
+          - { os: macos-15-intel, name: macos-x64, binary: click-play, archive: tar.gz }
+          - { os: macos-15, name: macos-arm64, binary: click-play, archive: tar.gz }
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TERM_COLOR: always
+      CLICK_PLAY_MICROSOFT_CLIENT_ID: ${{ vars.CLICK_PLAY_MICROSOFT_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stable Rust
+        run: rustup update stable --no-self-update
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libx11-dev libxkbcommon-dev libwayland-dev libfontconfig1-dev
+      - name: Format
+        run: cargo +stable fmt --all -- --check
+      - name: Core tests
+        run: cargo +stable test -p click-play-core --locked
+      - name: Release build
+        run: cargo +stable build --release --locked -p click-play
+      - name: Package (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          tar -czf "dist/click-play-0.1.0-${{ matrix.name }}.tar.gz" -C target/release click-play -C ../.. LICENSE README.md
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path target/release/click-play.exe,LICENSE,README.md -DestinationPath "dist/click-play-0.1.0-${{ matrix.name }}.zip"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: click-play-0.1.0-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
