@@ -18,7 +18,7 @@ pub enum Icon {
     Account,
 }
 
-pub fn text(icon: Icon, size: u16) -> widget::Text<'static> {
+pub fn text<'a>(icon: Icon, size: u16) -> widget::Text<'a> {
     let glyph = match icon {
         Icon::Pencil => "\u{E000}",
         Icon::Folder => "\u{E001}",

@@ -13,7 +13,7 @@
 
 ## Verified / not verified
 
-- Local Linux x86-64: 8/8 core tests passed, including a synthetic offline installation fixture covering shared/separate storage and stable native paths.
+- Local Linux x86-64 (0.1.1): all 10 workspace tests passed (8 core, 2 desktop notice lifecycle tests). The core fixture covers separate/shared storage and stable native paths.
 - Live Mojang catalog smoke check: 936 entries, latest release 26.4.1 on 2026-12-29; cached repeat succeeded.
 - Rust desktop compile check and the original optimized Linux x86-64 build succeeded. The hotfix icon font was regenerated, structurally checked and rasterized at 16/34 px; the GUI itself still requires desktop testing.
 - No real Microsoft account credentials or Minecraft-services-approved application ID were available. Authentication and actual game startup have not been tested end-to-end.
