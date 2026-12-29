@@ -1,4 +1,4 @@
-# Development status — 0.1.0 Pre-Alpha
+# Development status — 0.1.1 Pre-Alpha
 
 ## Implemented
 
@@ -9,11 +9,13 @@
 - Microsoft sign-in flow, Xbox/Minecraft ownership check, OS secure credentials, account selection and removal.
 - Multi-platform CI build/test matrix; release profile includes LTO and symbol stripping.
 
+- 0.1.1 hotfix: bundled 11 original vector glyphs (2,292 bytes) rather than relying on installed emoji/symbol fonts. Success notices now expire after three seconds using a one-shot timer and stale dismissals cannot clear newer notices.
+
 ## Verified / not verified
 
 - Local Linux x86-64: 8/8 core tests passed, including a synthetic offline installation fixture covering shared/separate storage and stable native paths.
 - Live Mojang catalog smoke check: 936 entries, latest release 26.4.1 on 2026-12-29; cached repeat succeeded.
-- Rust desktop compile check and first optimized Linux x86-64 build succeeded. Full GUI rendering could not be exercised in the headless build environment.
+- Rust desktop compile check and the original optimized Linux x86-64 build succeeded. The hotfix icon font was regenerated, structurally checked and rasterized at 16/34 px; the GUI itself still requires desktop testing.
 - No real Microsoft account credentials or Minecraft-services-approved application ID were available. Authentication and actual game startup have not been tested end-to-end.
 - User-facing interface labels are bilingual; some technical errors are displayed in English.
 - A color HEX field and six presets are included; not an unrestricted graphical color picker.

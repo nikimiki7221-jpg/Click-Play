@@ -2,7 +2,7 @@
 
 This document distinguishes build targets from tested operating systems. Initial CI targets are not claims of functional support.
 
-| Platform | Status in 0.1.0 Pre-Alpha |
+| Platform | Status in 0.1.1 Pre-Alpha |
 |---|---|
 | Windows 10/11 x64 | CI candidate; requires end-to-end testing |
 | Linux x86-64 | Local Rust compilation; requires desktop/game testing |

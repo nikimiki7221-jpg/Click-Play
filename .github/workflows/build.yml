@@ -41,23 +41,23 @@ jobs:
       - name: Format
         run: cargo +stable fmt --all -- --check
       - name: Core tests
-        run: cargo +stable test -p click-play-core --locked
+        run: cargo +stable test --workspace --locked
       - name: Release build
         run: cargo +stable build --release --locked -p click-play
       - name: Package (Unix)
         if: runner.os != 'Windows'
         run: |
           mkdir -p dist
-          tar -czf "dist/click-play-0.1.0-${{ matrix.name }}.tar.gz" -C target/release click-play -C ../.. LICENSE README.md
+          tar -czf "dist/click-play-0.1.1-${{ matrix.name }}.tar.gz" -C target/release click-play -C ../.. LICENSE README.md
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path target/release/click-play.exe,LICENSE,README.md -DestinationPath "dist/click-play-0.1.0-${{ matrix.name }}.zip"
+          Compress-Archive -Path target/release/click-play.exe,LICENSE,README.md -DestinationPath "dist/click-play-0.1.1-${{ matrix.name }}.zip"
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: click-play-0.1.0-${{ matrix.name }}
+          name: click-play-0.1.1-${{ matrix.name }}
           path: dist/*
           if-no-files-found: error

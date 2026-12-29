@@ -4,7 +4,7 @@
 
 Click & Play is a small, native, Vanilla Minecraft Java Edition launcher by **Masato**. It is an independent project, not connected to Nexolite Launcher or Mojang/Microsoft.
 
-**0.1.0 Pre-Alpha** · Rust · MIT · English / Українська
+**0.1.1 Pre-Alpha** · Rust · MIT · English / Українська
 
 Open. Download. Play. Minimal by design. Fast by nature.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 Pre-Alpha — 2026-12-29
+
+- Bundle a tiny original icon font so navigation, folder, pencil, refresh and selection controls no longer rely on system emoji or symbol glyphs.
+- Automatically dismiss success messages after three seconds using a one-shot timer; newer messages and errors cannot be cleared by an older timer.
+- Display the actual Cargo package version in the UI and test desktop notice logic in CI.
+
 ## 0.1.0 Pre-Alpha — 2026-12-29
 
 - Independent Cargo workspace: native desktop and reusable launcher core.

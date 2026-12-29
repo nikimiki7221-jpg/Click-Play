@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "click-play"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "click-play-core",
  "iced",
@@ -470,7 +470,7 @@ dependencies = [
 
 [[package]]
 name = "click-play-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "directories",

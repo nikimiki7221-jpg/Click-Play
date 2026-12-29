@@ -9,5 +9,5 @@ repository.workspace = true
 [dependencies]
 click-play-core = { path = "../core" }
 iced = { version = "0.13.1", default-features = false, features = ["tiny-skia", "tokio", "advanced"] }
-tokio = { version = "1", features = ["rt"] }
+tokio = { version = "1", features = ["rt", "time"] }
 open = "5"

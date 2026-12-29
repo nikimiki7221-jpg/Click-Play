@@ -1,5 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod icons;
+mod notice;
 mod style;
 use click_play_core::{
     auth,
@@ -15,6 +17,8 @@ use iced::{
     },
     Color, Element, Length, Subscription, Task, Theme,
 };
+use icons::Icon;
+use notice::Notice;
 use std::{
     path::PathBuf,
     process::Child,
@@ -61,6 +65,7 @@ enum Message {
     Play,
     Played(Reply<Arc<Mutex<Option<Child>>>>),
     Tick,
+    DismissNotice(u64),
     Frame(Instant),
     Hover(bool),
     Folder,
@@ -105,8 +110,7 @@ struct App {
     progress: Arc<Mutex<Progress>>,
     displayed_progress: Progress,
     game: Option<Child>,
-    notice: String,
-    error: bool,
+    notice: Notice,
     query: String,
     filters: [bool; 4],
     list_page: usize,
@@ -200,8 +204,7 @@ impl App {
                 progress: Arc::new(Mutex::new(Progress::default())),
                 displayed_progress: Progress::default(),
                 game: None,
-                error: !notice.is_empty(),
-                notice,
+                notice: Notice::new(notice.clone(), !notice.is_empty()),
                 query: String::new(),
                 filters: [true, true, false, false],
                 list_page: 0,
@@ -235,8 +238,17 @@ impl App {
         }
     }
     fn set_notice(&mut self, text: impl Into<String>, error: bool) {
-        self.notice = text.into();
-        self.error = error;
+        self.notice.set(text, error);
+    }
+    fn dismiss_success(&self) -> Task<Message> {
+        let revision = self.notice.revision();
+        Task::perform(
+            async move {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                revision
+            },
+            Message::DismissNotice,
+        )
     }
     fn persist(&mut self) {
         if !self.config_ok {
@@ -453,6 +465,7 @@ impl App {
                     Err(e) => self.set_notice(e, true),
                 }
             }
+            Message::DismissNotice(revision) => self.notice.dismiss(revision),
             Message::Tick => {
                 if self.busy == Some(Work::Play) {
                     self.displayed_progress = self.progress.lock().unwrap().clone();
@@ -473,6 +486,9 @@ impl App {
                                 },
                                 failed,
                             );
+                            if !failed {
+                                return self.dismiss_success();
+                            }
                         }
                         Err(e) => {
                             self.game = None;
@@ -600,7 +616,7 @@ impl App {
                 }
                 self.set_notice(self.t("Settings saved", "Налаштування збережено"), false);
                 self.persist();
-                if !self.error {
+                if !self.notice.error {
                     self.settings_original = Some(self.cfg.clone());
                 } else {
                     return Task::none();
@@ -608,8 +624,12 @@ impl App {
                 self.update_installed();
                 if changed {
                     self.busy = Some(Work::Catalog);
-                    return catalog_task(self.cfg.game_root.clone(), false);
+                    return Task::batch([
+                        catalog_task(self.cfg.game_root.clone(), false),
+                        self.dismiss_success(),
+                    ]);
                 }
+                return self.dismiss_success();
             }
             Message::NewProfileName(s) => self.profile_name = s,
             Message::CreateProfile => {
@@ -646,6 +666,9 @@ impl App {
                     false,
                 );
                 self.persist();
+                if !self.notice.error {
+                    return self.dismiss_success();
+                }
             }
             Message::SignIn if self.busy.is_none() => {
                 self.cfg.microsoft_client_id = self.draft_client.trim().to_owned();
@@ -692,6 +715,9 @@ impl App {
                         self.cfg.add_account(account);
                         self.set_notice(self.t("Account verified", "Акаунт перевірено"), false);
                         self.persist();
+                        if !self.notice.error {
+                            return self.dismiss_success();
+                        }
                     }
                     Err(e) => self.set_notice(e, true),
                 }
@@ -733,7 +759,7 @@ impl App {
 
     fn heading(&self, label: &'static str) -> Element<'_, Message> {
         row![
-            button(text("‹").size(23))
+            button(icons::text(Icon::Left, 18))
                 .padding([4, 12])
                 .style(style::ghost)
                 .on_press(Message::Navigate(Page::Home)),
@@ -769,9 +795,9 @@ impl App {
         } else if self.busy == Some(Work::Catalog) {
             self.t("Loading versions…", "Завантаження версій…").into()
         } else {
-            self.notice.clone()
+            self.notice.text.clone()
         };
-        let mut content = column![text(line).size(12).color(if self.error {
+        let mut content = column![text(line).size(12).color(if self.notice.error {
             style::ERROR
         } else {
             style::MUTED
@@ -829,7 +855,7 @@ impl App {
         // Separate hit targets, visually part of the PLAY card. They retain a visible
         // low-opacity resting state for touch and keyboard discoverability.
         let edit = tooltip(
-            button(text("✎").size(17))
+            button(icons::text(Icon::Pencil, 17))
                 .padding([5, 9])
                 .style(icon_style)
                 .on_press(Message::Navigate(Page::Versions)),
@@ -837,7 +863,7 @@ impl App {
             tooltip::Position::Top,
         );
         let folder = tooltip(
-            button(text("📁").size(15))
+            button(icons::text(Icon::Folder, 16))
                 .padding([5, 9])
                 .style(icon_style)
                 .on_press(Message::Folder),
@@ -886,23 +912,34 @@ impl App {
             ]
             .spacing(4),
             Space::with_width(Length::Fill),
-            text("0.1.0").size(11).color(style::MUTED)
+            text(env!("CARGO_PKG_VERSION")).size(11).color(style::MUTED)
         ]
         .align_y(Vertical::Top);
         let bottom = row![
-            button(text(self.t("⚙ Settings", "⚙ Налаштування")).size(13))
-                .style(style::ghost)
-                .padding([8, 10])
-                .on_press_maybe(
-                    self.busy
-                        .is_none()
-                        .then_some(Message::Navigate(Page::Settings))
-                ),
+            button(
+                row![
+                    icons::text(Icon::Settings, 15),
+                    text(self.t("Settings", "Налаштування")).size(13)
+                ]
+                .spacing(6)
+                .align_y(Vertical::Center)
+            )
+            .style(style::ghost)
+            .padding([8, 10])
+            .on_press_maybe(
+                self.busy
+                    .is_none()
+                    .then_some(Message::Navigate(Page::Settings))
+            ),
             Space::with_width(Length::Fill),
-            button(text(account).size(13))
-                .style(style::ghost)
-                .padding([8, 10])
-                .on_press(Message::Navigate(Page::Accounts))
+            button(
+                row![icons::text(Icon::Account, 15), text(account).size(13)]
+                    .spacing(6)
+                    .align_y(Vertical::Center)
+            )
+            .style(style::ghost)
+            .padding([8, 10])
+            .on_press(Message::Navigate(Page::Accounts))
         ]
         .align_y(Vertical::Center);
         column![
@@ -951,10 +988,10 @@ impl App {
         let mut list = column![].spacing(5);
         for v in &visible[start..end] {
             let installed = self.installed.contains(&v.id);
-            let name = if v.id == selected {
-                format!("●  {}", v.id)
+            let selection: Element<'_, Message> = if v.id == selected {
+                icons::text(Icon::Selected, 10).color(self.accent).into()
             } else {
-                v.id.clone()
+                Space::with_width(10).into()
             };
             let suffix = if installed {
                 self.t("Installed", "Встановлено")
@@ -969,7 +1006,8 @@ impl App {
             list = list.push(
                 button(
                     row![
-                        text(name).size(14),
+                        selection,
+                        text(&v.id).size(14),
                         Space::with_width(Length::Fill),
                         text(suffix).size(11).color(if installed {
                             style::SUCCESS
@@ -1003,7 +1041,7 @@ impl App {
                 .on_toggle(move |v| Message::Filter(i, v))
         };
         let pager = row![
-            button(text("‹").size(16))
+            button(icons::text(Icon::Left, 14))
                 .style(style::ghost)
                 .on_press_maybe((start > 0).then_some(Message::Newer)),
             Space::with_width(Length::Fill),
@@ -1016,7 +1054,7 @@ impl App {
             .size(11)
             .color(style::MUTED),
             Space::with_width(Length::Fill),
-            button(text("›").size(16))
+            button(icons::text(Icon::Right, 14))
                 .style(style::ghost)
                 .on_press_maybe((end < visible.len()).then_some(Message::Older))
         ]
@@ -1028,7 +1066,7 @@ impl App {
                     .on_input(Message::Search)
                     .padding(9)
                     .size(14),
-                button(text("↻").size(19))
+                button(icons::text(Icon::Refresh, 17))
                     .padding([6, 12])
                     .style(style::list)
                     .on_press_maybe(self.busy.is_none().then_some(Message::Refresh))
@@ -1065,7 +1103,7 @@ impl App {
             row![
                 pick_list(profiles, Some(current.name.clone()), Message::SelectProfile)
                     .width(Length::Fill),
-                button(text("−").size(16))
+                button(icons::text(Icon::Minus, 16))
                     .style(style::list)
                     .on_press_maybe(
                         (self.cfg.profiles.len() > 1).then_some(Message::RemoveProfile)
@@ -1080,7 +1118,7 @@ impl App {
                 .on_input(Message::NewProfileName)
                 .size(13)
                 .padding(7),
-                button(text("+").size(17))
+                button(icons::text(Icon::Plus, 17))
                     .style(style::list)
                     .on_press(Message::CreateProfile)
             ]
@@ -1195,7 +1233,15 @@ impl App {
                 row![
                     button(
                         row![
-                            text(if selected { "●" } else { "○" }).color(self.accent),
+                            icons::text(
+                                if selected {
+                                    Icon::Selected
+                                } else {
+                                    Icon::Unselected
+                                },
+                                12
+                            )
+                            .color(self.accent),
                             text(&account.name).size(14)
                         ]
                         .spacing(8)
@@ -1317,6 +1363,7 @@ fn main() -> iced::Result {
         std::env::set_var("TOKIO_WORKER_THREADS", "2");
     }
     iced::application("Click & Play", App::update, App::view)
+        .font(icons::BYTES)
         .theme(|_| Theme::Dark)
         .window(iced::window::Settings {
             size: iced::Size::new(400.0, 400.0),
